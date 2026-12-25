@@ -81,6 +81,15 @@ More details: [all settings](docs/en/CONFIGURATION.md) · [player in your own la
 
 Close the game, delete the mod's `.jar` from `mods`, then delete the folder `%LOCALAPPDATA%\FancyMenuMusicBridge`. Settings, covers and menu layouts stay in the `config` folder. The [installation guide](docs/en/INSTALLATION.md#update-and-uninstall) lists them if you want to delete them too.
 
+## License
+
+All rights reserved, but some things are fine without asking:
+
+- **You may** read the code, build the mod for your own use, use the mod, and add the official, unchanged `.jar` to modpacks.
+- **Ask me first** if you want to publish a changed version or copy the code into another project.
+
+The full text is in [LICENSE](LICENSE).
+
 ## About
 
 This is an unofficial add-on. It is not affiliated with or endorsed by the author of FancyMenu, Mojang, Microsoft, Apple, Spotify or Google. Idea, design and in-game testing by the author. Developed with AI assistance.
@@ -171,6 +180,15 @@ Więcej szczegółów: [wszystkie ustawienia](docs/CONFIGURATION.md) · [odtwarz
 ## Usuwanie
 
 Zamknij grę, usuń plik `.jar` moda z folderu `mods`, a potem folder `%LOCALAPPDATA%\FancyMenuMusicBridge`. Ustawienia, okładki i układy menu zostają w folderze `config`. Ich listę znajdziesz w [instrukcji instalacji](docs/INSTALLATION.md), jeśli też chcesz je usunąć.
+
+## Licencja
+
+Wszelkie prawa zastrzeżone, ale na kilka rzeczy nie potrzebujesz zgody:
+
+- **Możesz** czytać kod, budować mod na własny użytek, używać go i dodawać oficjalny, niezmieniony plik `.jar` do paczek modów.
+- **Zapytaj mnie**, jeśli chcesz opublikować zmienioną wersję albo skopiować kod do innego projektu.
+
+Pełny tekst jest w pliku [LICENSE](LICENSE).
 
 ## O projekcie
 
