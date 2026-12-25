@@ -1,0 +1,221 @@
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
+// Builds and tests the Windows helper and puts it into the mod. The C# compiler is part of Windows (.NET Framework
+// 4.8), so no SDK has to be installed. It supports C# 5. See docs/HELPER.md.
+//
+// compileHelper -> packageHelper -> processResources -> jar -> reobfJar -> verifyModJar
+//
+// Every step fails the build if there is no valid helper. Nothing is skipped silently.
+
+def onWindows = System.getProperty('os.name').startsWith('Windows')
+def windowsDir = System.getenv('WINDIR') ?: 'C:/Windows'
+def frameworkDir = ['FrameworkArm64', 'Framework64', 'Framework']
+        .collect { new File(windowsDir, "Microsoft.NET/${it}/v4.0.30319") }
+        .find { new File(it, 'csc.exe').isFile() } ?: new File(windowsDir, 'Microsoft.NET/Framework64/v4.0.30319')
+def metadataDir = new File(windowsDir, 'System32/WinMetadata')
+
+ext.helperExe = layout.buildDirectory.file('helper/fmmb-smtc-helper.exe').get().asFile
+ext.fakePlayerExe = layout.buildDirectory.file('helper/fmmb-fake-player.exe').get().asFile
+def helperTestExe = layout.buildDirectory.file('helper/fmmb-smtc-helper-tests.exe').get().asFile
+def assemblyInfo = layout.buildDirectory.file('generated/helper/AssemblyInfo.cs').get().asFile
+
+// Location inside the mod. HelperPackage.java reads the same names.
+def helperEntry = "${mod_id}/helper/fmmb-smtc-helper.exe"
+def helperInfoEntry = "${mod_id}/helper/helper.properties"
+
+def helperSources = fileTree('helper/src') { include '**/*.cs' }
+
+def sha256 = { byte[] data -> MessageDigest.getInstance('SHA-256').digest(data).encodeHex().toString() }
+
+// Requires a program for .NET that runs natively on every processor and never opens a console window.
+def checkHelper = { File exe ->
+    if (!exe.isFile()) {
+        throw new GradleException("The helper is missing after its compilation: ${exe}. "
+                + 'An antivirus program may have removed it.')
+    }
+    def invalid = { String reason -> new GradleException("${exe.name} is not a valid helper: ${reason}") }
+    ByteBuffer data = ByteBuffer.wrap(exe.bytes).order(ByteOrder.LITTLE_ENDIAN)
+    try {
+        int header = data.getInt(0x3C)
+        if (data.getShort(0) != 0x5A4D || data.getInt(header) != 0x4550) {
+            throw invalid('it is not a Windows program')
+        }
+        int machine = Short.toUnsignedInt(data.getShort(header + 4))
+        int optionalHeader = header + 24
+        if (machine != 0x14C || data.getShort(optionalHeader) != 0x10B) {
+            throw invalid("wrong architecture 0x${Integer.toHexString(machine)}, expected AnyCPU")
+        }
+        if (data.getShort(optionalHeader + 68) != 2) {
+            throw invalid('it would open a console window')
+        }
+        int clrHeader = data.getInt(optionalHeader + 208)
+        int sections = optionalHeader + data.getShort(header + 20)
+        def section = (0..<data.getShort(header + 6)).collect { sections + it * 40 }.find {
+            clrHeader >= data.getInt(it + 12) && clrHeader < data.getInt(it + 12) + data.getInt(it + 16)
+        }
+        if (clrHeader == 0 || section == null) {
+            throw invalid('it is not a .NET program')
+        }
+        int flags = data.getInt(clrHeader - data.getInt(section + 12) + data.getInt(section + 20) + 16)
+        // IL only, and neither "32 bit required" nor "32 bit preferred".
+        if ((flags & 0x20003) != 1) {
+            throw invalid("wrong architecture, expected AnyCPU without a 32 bit preference")
+        }
+    } catch (IndexOutOfBoundsException exception) {
+        throw invalid('the file is incomplete')
+    }
+}
+
+def generateHelperInfo = tasks.register('generateHelperInfo') {
+    def version = mod_version
+    def title = mod_name
+    inputs.property 'version', version
+    inputs.property 'title', title
+    outputs.file assemblyInfo
+    doLast {
+        // Without the target framework, .NET would imitate the behaviour of version 4.0.
+        assemblyInfo.setText("""\
+            [assembly: System.Reflection.AssemblyTitle("${title} - SMTC helper")]
+            [assembly: System.Reflection.AssemblyProduct("${title}")]
+            [assembly: System.Reflection.AssemblyVersion("${version.split('[^0-9.]')[0]}")]
+            [assembly: System.Reflection.AssemblyInformationalVersion("${version}")]
+            [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
+            """.stripIndent(), 'UTF-8')
+    }
+}
+
+def registerCompilation = { String name, String target, File exe, FileCollection sources ->
+    tasks.register(name, Exec) {
+        group = 'helper'
+        inputs.files(sources).withPropertyName('sources').withPathSensitivity(PathSensitivity.RELATIVE)
+        outputs.file(exe)
+        executable = new File(frameworkDir, 'csc.exe')
+        args '/nologo', '/noconfig', '/utf8output', '/preferreduilang:en-US', '/codepage:65001',
+                '/warn:4', '/warnaserror+', '/optimize+', '/platform:anycpu', '/highentropyva+',
+                "/target:${target}", "/out:${exe}"
+        ['System.dll', 'System.Core.dll', 'System.Web.Extensions.dll', 'System.Runtime.dll',
+         'System.Runtime.InteropServices.WindowsRuntime.dll'].each { args "/reference:${new File(frameworkDir, it)}" }
+        ['Windows.Foundation.winmd', 'Windows.Media.winmd', 'Windows.Storage.winmd'].each {
+            args "/reference:${new File(metadataDir, it)}"
+        }
+        argumentProviders.add({ sources.files.collect { it.path } } as CommandLineArgumentProvider)
+        doFirst {
+            if (!onWindows) {
+                throw new GradleException('The helper can only be built on Windows, and the mod is useless without it.')
+            }
+            if (!file(executable).isFile()) {
+                throw new GradleException("The C# compiler is missing: ${executable}. It is part of .NET Framework "
+                        + '4.8, which every supported version of Windows contains.')
+            }
+            // A failed compilation must not leave the previous program behind.
+            delete exe
+        }
+    }
+}
+
+// "winexe" never opens a console window. Pipes work the same way.
+def compileHelper = registerCompilation('compileHelper', 'winexe', helperExe, helperSources + files(generateHelperInfo))
+compileHelper.configure { description = 'Compiles the Windows helper.' }
+
+def packageHelper = tasks.register('packageHelper') {
+    group = 'helper'
+    description = 'Checks the compiled helper and generates the resources that go into the mod.'
+    def resources = layout.buildDirectory.dir('generated/helperResources').get().asFile
+    inputs.files(compileHelper).withPropertyName('helper').withPathSensitivity(PathSensitivity.NONE)
+    outputs.dir resources
+    doLast {
+        checkHelper(helperExe)
+        byte[] program = helperExe.bytes
+        delete resources
+        def target = new File(resources, helperEntry)
+        target.parentFile.mkdirs()
+        target.bytes = program
+        new File(resources, helperInfoEntry).setText("""\
+            sha256=${sha256(program)}
+            """.stripIndent(), 'UTF-8')
+    }
+}
+
+tasks.named('processResources', ProcessResources) { from packageHelper }
+
+def verifyModJar = tasks.register('verifyModJar') {
+    group = 'verification'
+    description = 'Checks that the finished mod contains the helper that was just built.'
+    def modJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    dependsOn compileHelper, 'jar', 'reobfJar'
+    doLast {
+        def file = modJar.get().asFile
+        new ZipFile(file).withCloseable { jar ->
+            def read = { String name ->
+                def entry = jar.getEntry(name)
+                if (entry == null) {
+                    throw new GradleException("${file.name} does not contain ${name}")
+                }
+                jar.getInputStream(entry).bytes
+            }
+            def built = sha256(helperExe.bytes)
+            def packed = sha256(read(helperEntry))
+            def info = new Properties()
+            info.load(new ByteArrayInputStream(read(helperInfoEntry)))
+            if (packed != built || info.sha256 != built) {
+                throw new GradleException("The helper in ${file.name} differs from the one that was built: "
+                        + "SHA-256 ${packed}, listed as ${info.sha256}, expected ${built}")
+            }
+            logger.lifecycle("${file.name} contains ${helperEntry}, SHA-256 ${built}")
+        }
+    }
+}
+
+// "gradlew jar" is checked as well, not only "gradlew build".
+tasks.named('jar') { finalizedBy verifyModJar }
+tasks.named('assemble') { dependsOn verifyModJar }
+
+def compileHelperTest = registerCompilation('compileHelperTest', 'exe', helperTestExe,
+        helperSources + files(generateHelperInfo) + fileTree('helper/test') { include '**/*.cs' })
+compileHelperTest.configure {
+    description = 'Compiles the unit tests of the Windows helper.'
+    args '/main:MusicBridge.SmtcHelper.Test.TestRunner'
+}
+
+def compileFakePlayer = registerCompilation('compileFakePlayer', 'winexe', fakePlayerExe,
+        files('helper/fakeplayer/FakePlayer.cs', 'helper/src/WinRt.cs', 'helper/src/HelperException.cs'))
+compileFakePlayer.configure { description = 'Compiles the silent player used by smtcTest.' }
+
+def helperTest = tasks.register('helperTest', Exec) {
+    group = 'verification'
+    description = 'Runs the unit tests of the Windows helper.'
+    dependsOn compileHelperTest
+    executable = helperTestExe
+}
+
+tasks.named('check') { dependsOn helperTest }
+
+tasks.withType(Test).configureEach {
+    dependsOn compileHelper
+    inputs.files(compileHelper).withPropertyName('helper')
+    systemProperty 'fmmb.test.helper', helperExe.path
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform { excludeTags 'smtc' }
+}
+
+tasks.register('smtcTest', Test) {
+    group = 'verification'
+    description = 'Tests the helper against real Windows media sessions of a silent test player.'
+    dependsOn compileFakePlayer
+    useJUnitPlatform { includeTags 'smtc' }
+    systemProperty 'fmmb.test.fakePlayer', fakePlayerExe.path
+    // Other tests must not read or control the players of the user. HelperProcess checks this.
+    systemProperty 'fmmb.test.smtc', 'true'
+    workingDir = temporaryDir
+    // The result depends on Windows and not only on the inputs.
+    outputs.upToDateWhen { false }
+    testLogging {
+        events 'passed', 'failed', 'skipped'
+        exceptionFormat 'full'
+    }
+}

@@ -1,0 +1,22 @@
+# Gradle
+.gradle/
+build/
+
+# Minecraft dev instance
+run/
+run-data/
+
+# Written by Forge when an IDE runs the tests in the project folder
+logs/
+
+# Third-party mod JARs must not be redistributed
+libs/*.jar
+
+# IDEs
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+bin/
+out/

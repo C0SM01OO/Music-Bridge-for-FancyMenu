@@ -1,0 +1,41 @@
+name: Bug report / Zgłoszenie błędu
+description: Something does not work / Coś nie działa
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens? / Co się dzieje?
+      description: What did you do, what did you expect, and what happened instead? / Co robisz, co powinno się stać i co dzieje się zamiast tego?
+    validations:
+      required: true
+  - type: input
+    id: mod-version
+    attributes:
+      label: Mod version / Wersja moda
+      placeholder: 0.4.0
+    validations:
+      required: true
+  - type: input
+    id: music-app
+    attributes:
+      label: Music app or browser / Aplikacja z muzyką lub przeglądarka
+      placeholder: Apple Music
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version / Wersja Windows
+      placeholder: Windows 11
+  - type: input
+    id: status
+    attributes:
+      label: Connection status in Config / Stan połączenia w Konfiguracji
+      description: The lines at the top of Mods → FancyMenu Music Bridge → Config / Linie na górze ekranu Mody → FancyMenu Music Bridge → Konfiguracja
+  - type: textarea
+    id: log
+    attributes:
+      label: latest.log
+      description: Remove private information first, such as your user name. / Najpierw usuń prywatne dane, np. nazwę użytkownika.
+      render: text

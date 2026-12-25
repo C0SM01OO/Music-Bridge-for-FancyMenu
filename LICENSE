@@ -1,0 +1,8 @@
+Copyright (c) 2026 c7zjxb5xn5-lang. All rights reserved.
+
+This applies to the code, texts and documentation of Music Bridge for FancyMenu.
+
+The Gradle wrapper (gradlew, gradlew.bat and gradle/wrapper/gradle-wrapper.jar) is part of Gradle and is licensed under the
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+FancyMenu, Konkrete and Melody are not included. They have licenses of their own.

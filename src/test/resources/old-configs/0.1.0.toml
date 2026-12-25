@@ -1,0 +1,76 @@
+
+#Which music player is used and how often it is read.
+[source]
+	#Pick the active player automatically. If false, only preferredSource is used.
+	autoSelect = true
+	#The player to favour: NONE, APPLE_MUSIC, SPOTIFY or BROWSER.
+	preferredSource = "SPOTIFY"
+	#Decides between equally suitable players. The first entry wins.
+	tieBreakOrder = ["SPOTIFY", "BROWSER", "APPLE_MUSIC"]
+	#Milliseconds between two reads of the player.
+	#Range: 250 ~ 10000
+	refreshIntervalMs = 1000
+	#Milliseconds another player must be the better choice before the mod switches to it.
+	#Range: 0 ~ 10000
+	switchDelayMs = 2500
+	#Milliseconds the last state is kept when a player vanishes, to avoid flicker. 0 turns it off.
+	#Range: 0 ~ 5000
+	stateHoldMs = 1000
+
+#Cover images.
+[covers]
+	#Load cover images.
+	enabled = true
+	#PNG_FILE writes images to the directory below. Layouts use them as a local image source.
+	#DYNAMIC_TEXTURE keeps them in memory. Layouts use them as a Minecraft resource.
+	#Allowed Values: PNG_FILE, DYNAMIC_TEXTURE
+	mode = "DYNAMIC_TEXTURE"
+	#Image directory inside of config/fancymenu/assets. Use '/' between folders.
+	directory = "fmmusicbridge/covers"
+	#Largest edge length of the finished cover in pixels. Must not exceed maxSourceSizePx.
+	#Range: 32 ~ 1024
+	targetSizePx = 512
+	#Images with a longer edge than this are ignored.
+	#Range: 256 ~ 8192
+	maxSourceSizePx = 2048
+	#Images with more data than this are ignored.
+	#Range: 64 ~ 4096
+	maxDataKiB = 4096
+	#How many finished covers are kept. The ones that were not used for the longest time are deleted.
+	#Range: 2 ~ 500
+	cacheSize = 32
+
+#General behaviour.
+[behavior]
+	#Turns the whole mod on or off.
+	enabled = true
+	#Write additional details to the log.
+	diagnosticLogging = false
+	#Read the player periodically. If false, it is only read on request.
+	autoRefresh = true
+	#What to show while no player is available.
+	#Allowed Values: SHOW_FALLBACK, KEEP_LAST_TRACK
+	noSession = "KEEP_LAST_TRACK"
+	#Milliseconds to wait for an answer from the helper process.
+	#Range: 500 ~ 30000
+	helperTimeoutMs = 3000
+
+#What FancyMenu layouts show.
+[display]
+	#Shown when there is no title.
+	fallbackTitle = "Cisza: zażółć"
+	#Shown when there is no artist.
+	fallbackArtist = ""
+	#Shown when there is no album.
+	fallbackAlbum = ""
+	#What to show for information the player does not report.
+	#Allowed Values: USE_FALLBACK, LEAVE_EMPTY
+	missingMetadata = "USE_FALLBACK"
+	#Apple Music reports artist and album as one text. Separate the two.
+	splitArtistAlbum = false
+	#Advance the position smoothly between two reads.
+	interpolatePosition = true
+	#Milliseconds between two changes of a shown value. Must not exceed refreshIntervalMs.
+	#Range: 50 ~ 1000
+	updateIntervalMs = 250
+
